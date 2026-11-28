@@ -71,9 +71,34 @@ export default function BerandaScreen() {
     }
   }
 
+  const userRoles = user?.roles ?? [];
+  const bolehPengumuman =
+    userRoles.includes('super_admin') ||
+    userRoles.includes('kepala_madrasah') ||
+    userRoles.includes('tata_usaha') ||
+    userRoles.includes('operator') ||
+    userRoles.includes('wali_kelas') ||
+    Boolean(user?.akses?.wali_kelas) ||
+    Boolean(data?.peran.is_wali_kelas);
+
+  const bolehPresensiSiswa =
+    Boolean(user?.akses?.wali_kelas || user?.akses?.piket || data?.peran.is_wali_kelas) ||
+    userRoles.some((r) => ['super_admin', 'tata_usaha', 'operator', 'kepala_madrasah', 'wali_kelas'].includes(r));
+
   const allQuickMenus: QuickMenuItem[] = [
-    { label: 'Presensi', icon: 'checkbox-outline', colors: ['#059669', '#047857'], route: '/(tabs)/presensi' },
-    { label: 'Jurnal', icon: 'book-outline', colors: ['#0d9488', '#0f766e'], route: '/(tabs)/jurnal' },
+    {
+      label: bolehPresensiSiswa ? 'Presensi' : 'Jurnal',
+      icon: bolehPresensiSiswa ? 'checkbox-outline' : 'book-outline',
+      colors: ['#059669', '#047857'],
+      route: '/(tabs)/presensi',
+    },
+    {
+      label: 'Pengumuman',
+      icon: 'megaphone-outline',
+      colors: ['#0d9488', '#0f766e'],
+      route: '/pengumuman',
+      visible: bolehPengumuman,
+    },
     { label: 'Input Nilai', icon: 'create-outline', colors: ['#d97706', '#b45309'], route: '/nilai' },
     { label: 'Perangkat', icon: 'document-text-outline', colors: ['#0284c7', '#0369a1'], route: '/perangkat' },
     {
@@ -90,9 +115,7 @@ export default function BerandaScreen() {
       route: '/rapor',
       visible: data?.peran.is_wali_kelas ?? true,
     },
-    { label: 'Piket & GTK', icon: 'shield-checkmark-outline', colors: ['#0f766e', '#115e59'], route: '/piket' },
     { label: 'Keuangan', icon: 'wallet-outline', colors: ['#15803d', '#166534'], route: '/keuangan-guru' },
-    { label: 'Pref. Jadwal', icon: 'options-outline', colors: ['#0891b2', '#0e7490'], route: '/permintaan-jadwal' },
     {
       label: 'Ekskul',
       icon: 'people-outline',
@@ -100,6 +123,7 @@ export default function BerandaScreen() {
       route: '/organisasi',
       visible: data?.peran.is_pembina_ekskul ?? true,
     },
+    { label: 'Selengkapnya', icon: 'grid-outline', colors: ['#334155', '#1e293b'], route: '/(tabs)/lainnya' },
   ];
   const quickMenus = allQuickMenus.filter((item) => item.visible !== false);
 
@@ -116,6 +140,15 @@ export default function BerandaScreen() {
           <View style={styles.heroTextWrap}>
             <Text style={styles.salam}>Assalamu&apos;alaikum,</Text>
             <Text style={styles.teacherName}>{user?.gtk?.nama ?? user?.name}</Text>
+            {(user?.gtk?.jabatan_list?.length ?? 0) > 0 ? (
+              <View style={styles.jabatanRow}>
+                {user?.gtk?.jabatan_list?.map((jab) => (
+                  <View key={jab} style={styles.jabatanPill}>
+                    <Text style={styles.jabatanText}>{jab}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             <Text style={styles.heroMeta}>
               {data?.hari_ini ?? 'Hari ini'} · {tahunAjaran ? `${tahunAjaran.nama} (${tahunAjaran.semester})` : 'Aksara'}
             </Text>
@@ -323,6 +356,16 @@ const styles = StyleSheet.create({
   heroTextWrap: { flex: 1, paddingRight: 10 },
   salam: { color: '#fde68a', fontSize: 13, fontWeight: '600' },
   teacherName: { color: '#ffffff', fontSize: 22, fontWeight: '800', marginTop: 2 },
+  jabatanRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 2 },
+  jabatanPill: {
+    backgroundColor: 'rgba(253, 230, 138, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(253, 230, 138, 0.38)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  jabatanText: { fontSize: 11, fontWeight: '700', color: '#fde68a' },
   heroMeta: { color: '#d1fae5', fontSize: 12, marginTop: 4 },
   profileBtn: { padding: 4 },
   hadirCard: {

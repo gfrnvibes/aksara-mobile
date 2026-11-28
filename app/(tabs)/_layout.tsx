@@ -1,8 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import React from 'react';
+import { useAuth } from '@/src/context/AuthContext';
+import { resolveUrgentTab } from '@/src/lib/roleTab';
 
 export default function TabLayout() {
+  const { user } = useAuth();
+  const urgentTab = resolveUrgentTab(user);
+  const roles = user?.roles ?? [];
+  const bolehPresensiSiswa =
+    Boolean(user?.akses?.wali_kelas || user?.akses?.piket) ||
+    roles.some((r) => ['super_admin', 'tata_usaha', 'operator', 'kepala_madrasah', 'wali_kelas'].includes(r));
+
   return (
     <Tabs
       screenOptions={{
@@ -45,18 +54,34 @@ export default function TabLayout() {
       <Tabs.Screen
         name="presensi"
         options={{
-          title: 'Presensi',
+          title: bolehPresensiSiswa ? 'Presensi' : 'Jurnal',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'checkbox' : 'checkbox-outline'} size={22} color={typeof color === 'string' ? color : '#065f46'} />
+            <Ionicons
+              name={
+                bolehPresensiSiswa
+                  ? focused
+                    ? 'checkbox'
+                    : 'checkbox-outline'
+                  : focused
+                    ? 'book'
+                    : 'book-outline'
+              }
+              size={22}
+              color={typeof color === 'string' ? color : '#065f46'}
+            />
           ),
         }}
       />
       <Tabs.Screen
         name="jurnal"
         options={{
-          title: 'Jurnal',
+          title: urgentTab.title,
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'book' : 'book-outline'} size={22} color={typeof color === 'string' ? color : '#065f46'} />
+            <Ionicons
+              name={focused ? urgentTab.iconFocused : urgentTab.iconOutline}
+              size={22}
+              color={typeof color === 'string' ? color : '#065f46'}
+            />
           ),
         }}
       />

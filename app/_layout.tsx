@@ -133,6 +133,13 @@ function RootLayoutNav() {
         <Stack.Screen name="permintaan-jadwal" options={{ title: 'Permintaan Jadwal' }} />
         <Stack.Screen name="keuangan-guru" options={{ title: 'Keuangan Guru' }} />
         <Stack.Screen name="perpustakaan" options={{ title: 'Perpustakaan Digital' }} />
+        <Stack.Screen name="pengumuman" options={{ title: 'Kelola Pengumuman' }} />
+        <Stack.Screen name="monitoring/eksekutif" options={{ title: 'Monitoring Eksekutif' }} />
+        <Stack.Screen name="monitoring/keuangan" options={{ title: 'Monitoring Keuangan' }} />
+        <Stack.Screen name="monitoring/kurikulum" options={{ title: 'Monitoring Kurikulum' }} />
+        <Stack.Screen name="monitoring/kesiswaan" options={{ title: 'Monitoring Kesiswaan' }} />
+        <Stack.Screen name="monitoring/tata-usaha" options={{ title: 'Monitoring Tata Usaha' }} />
+        <Stack.Screen name="monitoring/akreditasi" options={{ title: 'Monitoring Akreditasi' }} />
         <Stack.Screen name="profil" options={{ title: 'Profil & Pengaturan' }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       </Stack>

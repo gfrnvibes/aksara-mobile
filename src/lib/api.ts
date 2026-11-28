@@ -11,6 +11,7 @@ export interface GtkInfo {
   nip: string | null;
   nuptk: string | null;
   jenis_gtk: string;
+  jabatan_list?: string[];
 }
 
 export interface SiswaInfo {
@@ -28,9 +29,17 @@ export interface SiswaInfo {
   status?: string | null;
 }
 
+export interface UserAksesFlags {
+  wali_kelas: boolean;
+  piket: boolean;
+  pembina_ekskul: boolean;
+}
+
 export interface UserProfile {
   id: number;
   role: 'guru' | 'siswa';
+  roles?: string[];
+  akses?: UserAksesFlags;
   name: string;
   email: string | null;
   gtk: GtkInfo | null;
@@ -52,6 +61,19 @@ export interface SiswaBerandaResponse {
   };
 }
 
+export interface SiswaPresensiIbadahItem {
+  id: number;
+  tanggal: string;
+  jenis: string;
+  jenis_label: string;
+  status?: string;
+  status_label?: string;
+  waktu_tap?: string | null;
+  jumlah_siswa: number;
+  jumlah_ikut: number;
+  alasan_ketidakikutsertaan: string | null;
+}
+
 export interface SiswaPresensiResponse {
   semester: string;
   rekap: { hadir: number; sakit: number; izin: number; alpa: number };
@@ -60,9 +82,12 @@ export interface SiswaPresensiResponse {
     tanggal: string;
     status: string;
     status_label: string;
+    jam_masuk?: string | null;
+    jam_pulang?: string | null;
     terlambat_menit: number;
     catatan: string | null;
   }[];
+  ibadah?: SiswaPresensiIbadahItem[];
 }
 
 export interface SiswaNilaiResponse {
@@ -156,6 +181,16 @@ export interface PengumumanItem {
 
 export interface PengumumanResponse {
   pengumuman: PengumumanItem[];
+}
+
+export interface PengumumanManageItem extends PengumumanItem {
+  is_aktif: boolean;
+}
+
+export interface PengumumanManageResponse {
+  gemini_aktif: boolean;
+  tujuan_opsi: Record<string, string>;
+  pengumuman: PengumumanManageItem[];
 }
 
 export interface SiswaNotifikasiItem {
@@ -302,11 +337,16 @@ export interface KelasOption {
   id: number;
   nama: string;
   tingkat: number;
+  sudah_presensi?: boolean;
+  tercatat?: number;
+  total_siswa?: number;
 }
 
 export interface PresensiOpsiResponse {
   tanggal: string;
   piket: boolean;
+  boleh_kelas?: boolean;
+  mode_presensi_kelas?: 'konvensional' | 'digital';
   status_opsi: Record<string, string>;
   kelas: KelasOption[];
 }
@@ -316,6 +356,8 @@ export interface PresensiSiswaRow {
   nis: string | null;
   nama: string;
   status: string | null;
+  jam_masuk?: string | null;
+  jam_pulang?: string | null;
   terlambat_menit: number;
   catatan: string | null;
 }
@@ -325,6 +367,37 @@ export interface PresensiSheetResponse {
   kelas: { id: number; nama: string };
   versi: string;
   siswa: PresensiSiswaRow[];
+}
+
+export interface PresensiIbadahKelas {
+  id: number;
+  nama: string;
+  tingkat: number;
+  jumlah_siswa: number;
+}
+
+export interface PresensiIbadahItem {
+  id: number;
+  tanggal: string;
+  kelas_id: number;
+  kelas_nama: string;
+  jenis: string;
+  jenis_label: string;
+  jumlah_siswa: number;
+  jumlah_ikut: number;
+  alasan_ketidakikutsertaan: string | null;
+}
+
+export interface PresensiIbadahResponse {
+  tanggal: string;
+  piket?: boolean;
+  boleh_ibadah?: boolean;
+  mode_presensi_ibadah?: 'konvensional' | 'digital';
+  sesi_dzuhur?: { aktif: boolean; alasan: string | null };
+  sesi_duha?: { aktif: boolean; alasan: string | null };
+  jenis_opsi: Record<string, string>;
+  kelas: PresensiIbadahKelas[];
+  riwayat: PresensiIbadahItem[];
 }
 
 export interface PertemuanItem {
@@ -346,12 +419,23 @@ export interface PertemuanItem {
   pelaksana_id: number | null;
 }
 
+export interface PresensiKelasSummary {
+  terisi: boolean;
+  hadir: number;
+  sakit: number;
+  izin: number;
+  alpa: number;
+  tidak_hadir: { nama: string; status_label: string }[];
+}
+
 export interface JurnalListResponse {
   tanggal: string;
   piket: boolean;
+  butuh_presensi_gtk?: boolean;
   gemini_aktif?: boolean;
   status_opsi: Record<string, string>;
   guru_opsi: { id: number; nama: string }[];
+  presensi_kelas?: Record<string, PresensiKelasSummary>;
   pertemuan: PertemuanItem[];
 }
 
@@ -494,12 +578,30 @@ export interface PerangkatResponse {
   };
 }
 
+export interface OrganisasiAnggotaItem {
+  id: number;
+  siswa_id: number;
+  nama: string;
+  nis: string | null;
+  kelas: string;
+  jabatan: string;
+  catatan: string | null;
+}
+
+export interface OrganisasiSiswaOption {
+  id: number;
+  nama: string;
+  nis: string | null;
+  kelas: string;
+}
+
 export interface OrganisasiResponse {
   tanggal: string;
   ekskul: {
     id: number;
     nama: string;
     anggota_count: number;
+    anggota?: OrganisasiAnggotaItem[];
     kegiatan: {
       id: number;
       tanggal: string;
@@ -508,6 +610,7 @@ export interface OrganisasiResponse {
       catatan: string | null;
     }[];
   }[];
+  siswa_opsi?: OrganisasiSiswaOption[];
 }
 
 export class ApiError extends Error {
@@ -530,6 +633,102 @@ export function defaultApiUrl(): string {
   return Platform.OS === 'android'
     ? 'http://10.0.2.2:8000/api/v1'
     : 'http://127.0.0.1:8000/api/v1';
+}
+
+export interface MonitoringEksekutifResponse {
+  tanggal: string;
+  ringkasan: {
+    siswa_aktif: number;
+    gtk_aktif: number;
+    jurnal_total: number;
+    jurnal_selesai: number;
+    pemasukan_bulan_ini: number;
+    pengeluaran_bulan_ini: number;
+  };
+  presensi_siswa: { hadir: number; sakit: number; izin: number; alpa: number };
+  presensi_gtk: { hadir: number; sakit: number; izin: number; alpa: number };
+}
+
+export interface MonitoringKeuanganResponse {
+  ringkasan: {
+    pemasukan_bulan_ini: number;
+    pengeluaran_bulan_ini: number;
+    saldo_kas: number;
+    total_sisa_tagihan: number;
+    total_saldo_tabungan: number;
+  };
+  transaksi_terbaru: {
+    id: number;
+    tanggal: string;
+    jenis: string;
+    kategori: string;
+    uraian: string;
+    nominal: number;
+  }[];
+}
+
+export interface MonitoringKurikulumResponse {
+  tanggal: string;
+  tahun_ajaran: string | null;
+  perangkat: { atp: number; prota: number; prosem: number; perangkat_ajar: number };
+  jurnal_hari_ini: {
+    total: number;
+    terlaksana: number;
+    digantikan: number;
+    tidak_terlaksana: number;
+    belum_dicatat: number;
+  };
+  rapor: { total: number; terkunci: number };
+}
+
+export interface MonitoringKesiswaanResponse {
+  presensi_bulan_ini: { hadir: number; sakit: number; izin: number; alpa: number };
+  ibadah_bulan_ini: { jumlah_kegiatan: number; persen_rata_rata: number };
+  total_pelanggaran_bulan_ini: number;
+  pelanggaran_terbaru: {
+    id: number;
+    tanggal: string;
+    siswa: string;
+    kelas: string;
+    kategori: string;
+    uraian: string;
+    poin: number;
+  }[];
+}
+
+export interface MonitoringTataUsahaResponse {
+  ringkasan: {
+    siswa_aktif: number;
+    gtk_aktif: number;
+    surat_masuk_bulan_ini: number;
+    surat_keluar_bulan_ini: number;
+    ppdb_total: number;
+    ppdb_diterima: number;
+  };
+  surat_terbaru: {
+    id: number;
+    arah: string;
+    nomor: string;
+    perihal: string;
+    tanggal: string;
+  }[];
+}
+
+export interface MonitoringAkreditasiResponse {
+  edm: {
+    judul: string;
+    status: string;
+    total_indikator: number;
+    rata_skor: number | null;
+  };
+  dokumen_rekap: { final: number; draf: number; belum: number };
+  dokumen: {
+    id: number;
+    kode: string;
+    judul: string;
+    kategori: string;
+    status: string;
+  }[];
 }
 
 export async function getApiUrl(): Promise<string> {
