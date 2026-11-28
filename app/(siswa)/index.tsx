@@ -25,6 +25,17 @@ import {
   SiswaNotifikasiItem,
   SiswaNotifikasiResponse,
 } from '@/src/lib/api';
+import { getStoredItem, setStoredItem } from '@/src/lib/storage';
+
+type HiddenMetricKey = 'saldoTabungan' | 'sisaTagihan' | 'peringkatKelas';
+type HiddenMetricsState = Record<HiddenMetricKey, boolean>;
+
+const HIDDEN_METRICS_STORAGE_KEY = 'siswa_beranda_hidden_metrics';
+const DEFAULT_HIDDEN_METRICS: HiddenMetricsState = {
+  saldoTabungan: false,
+  sisaTagihan: false,
+  peringkatKelas: false,
+};
 
 function formatRupiah(value: number): string {
   return 'Rp ' + Math.round(value || 0).toLocaleString('id-ID');
@@ -42,6 +53,15 @@ export default function SiswaBerandaScreen() {
   const [selectedPengumuman, setSelectedPengumuman] = useState<PengumumanItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [hiddenMetrics, setHiddenMetrics] = useState<HiddenMetricsState>(DEFAULT_HIDDEN_METRICS);
+
+  const toggleMetricVisibility = useCallback((key: HiddenMetricKey) => {
+    setHiddenMetrics((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      void setStoredItem(HIDDEN_METRICS_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
 
   const loadData = useCallback(async () => {
     try {
@@ -85,8 +105,29 @@ export default function SiswaBerandaScreen() {
   }
 
   useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
+
+  useEffect(() => {
+    let active = true;
+    void getStoredItem(HIDDEN_METRICS_STORAGE_KEY)
+      .then((raw) => {
+        if (!active || !raw) return;
+        const parsed = JSON.parse(raw) as Partial<HiddenMetricsState>;
+        setHiddenMetrics({
+          saldoTabungan: Boolean(parsed.saldoTabungan),
+          sisaTagihan: Boolean(parsed.sisaTagihan),
+          peringkatKelas: Boolean(parsed.peringkatKelas),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function handleLogout() {
     Alert.alert('Keluar Akun', 'Apakah Anda yakin ingin keluar dari Portal Siswa / Orang Tua?', [
@@ -269,12 +310,35 @@ export default function SiswaBerandaScreen() {
               contentStyle={styles.metricCard}
               onPress={() => router.push('/(siswa)/keuangan')}
             >
-              <View style={[styles.iconCircle, { backgroundColor: '#ecfdf5' }]}>
-                <Ionicons name="wallet-outline" size={20} color="#065f46" />
+              <View style={styles.metricTopRow}>
+                <View style={[styles.iconCircle, { backgroundColor: '#ecfdf5', marginBottom: 0 }]}>
+                  <Ionicons name="wallet-outline" size={20} color="#065f46" />
+                </View>
+                <Pressable
+                  style={styles.eyeBtn}
+                  hitSlop={8}
+                  accessibilityLabel={
+                    hiddenMetrics.saldoTabungan
+                      ? 'Tampilkan saldo tabungan'
+                      : 'Sembunyikan saldo tabungan'
+                  }
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    toggleMetricVisibility('saldoTabungan');
+                  }}
+                >
+                  <Ionicons
+                    name={hiddenMetrics.saldoTabungan ? 'eye-off-outline' : 'eye-outline'}
+                    size={16}
+                    color="#64748b"
+                  />
+                </Pressable>
               </View>
               <Text style={styles.metricLabel}>Saldo Tabungan</Text>
               <Text style={[styles.metricValue, { color: '#065f46' }]}>
-                {formatRupiah(ringkasan?.saldo_tabungan ?? 0)}
+                {hiddenMetrics.saldoTabungan
+                  ? 'Rp ••••••'
+                  : formatRupiah(ringkasan?.saldo_tabungan ?? 0)}
               </Text>
             </AnimatedCard>
 
@@ -284,8 +348,29 @@ export default function SiswaBerandaScreen() {
               contentStyle={styles.metricCard}
               onPress={() => router.push('/(siswa)/keuangan')}
             >
-              <View style={[styles.iconCircle, { backgroundColor: '#fef3c7' }]}>
-                <Ionicons name="receipt-outline" size={20} color="#b45309" />
+              <View style={styles.metricTopRow}>
+                <View style={[styles.iconCircle, { backgroundColor: '#fef3c7', marginBottom: 0 }]}>
+                  <Ionicons name="receipt-outline" size={20} color="#b45309" />
+                </View>
+                <Pressable
+                  style={styles.eyeBtn}
+                  hitSlop={8}
+                  accessibilityLabel={
+                    hiddenMetrics.sisaTagihan
+                      ? 'Tampilkan sisa tagihan'
+                      : 'Sembunyikan sisa tagihan'
+                  }
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    toggleMetricVisibility('sisaTagihan');
+                  }}
+                >
+                  <Ionicons
+                    name={hiddenMetrics.sisaTagihan ? 'eye-off-outline' : 'eye-outline'}
+                    size={16}
+                    color="#64748b"
+                  />
+                </Pressable>
               </View>
               <Text style={styles.metricLabel}>Sisa Tagihan</Text>
               <Text
@@ -294,7 +379,9 @@ export default function SiswaBerandaScreen() {
                   { color: (ringkasan?.total_tagihan_sisa ?? 0) > 0 ? '#b45309' : '#065f46' },
                 ]}
               >
-                {formatRupiah(ringkasan?.total_tagihan_sisa ?? 0)}
+                {hiddenMetrics.sisaTagihan
+                  ? 'Rp ••••••'
+                  : formatRupiah(ringkasan?.total_tagihan_sisa ?? 0)}
               </Text>
             </AnimatedCard>
 
@@ -304,15 +391,45 @@ export default function SiswaBerandaScreen() {
               contentStyle={styles.metricCard}
               onPress={() => router.push('/(siswa)/akademik')}
             >
-              <View style={[styles.iconCircle, { backgroundColor: '#eff6ff' }]}>
-                <Ionicons name="ribbon-outline" size={20} color="#1d4ed8" />
+              <View style={styles.metricTopRow}>
+                <View style={[styles.iconCircle, { backgroundColor: '#eff6ff', marginBottom: 0 }]}>
+                  <Ionicons name="ribbon-outline" size={20} color="#1d4ed8" />
+                </View>
+                <Pressable
+                  style={styles.eyeBtn}
+                  hitSlop={8}
+                  accessibilityLabel={
+                    hiddenMetrics.peringkatKelas
+                      ? 'Tampilkan peringkat kelas'
+                      : 'Sembunyikan peringkat kelas'
+                  }
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    toggleMetricVisibility('peringkatKelas');
+                  }}
+                >
+                  <Ionicons
+                    name={hiddenMetrics.peringkatKelas ? 'eye-off-outline' : 'eye-outline'}
+                    size={16}
+                    color="#64748b"
+                  />
+                </Pressable>
               </View>
               <Text style={styles.metricLabel}>Peringkat Kelas</Text>
               <Text style={[styles.metricValue, { color: '#1e3a8a' }]}>
-                {ringkasan?.peringkat ? `#${ringkasan.peringkat}` : '-'}
+                {hiddenMetrics.peringkatKelas
+                  ? '•••'
+                  : ringkasan?.peringkat
+                    ? `#${ringkasan.peringkat}`
+                    : '-'}
               </Text>
               <Text style={styles.metricSub}>
-                Rata-rata: {ringkasan?.rata_rata != null ? ringkasan.rata_rata.toFixed(1) : '-'}
+                Rata-rata:{' '}
+                {hiddenMetrics.peringkatKelas
+                  ? '•••'
+                  : ringkasan?.rata_rata != null
+                    ? ringkasan.rata_rata.toFixed(1)
+                    : '-'}
               </Text>
             </AnimatedCard>
 
@@ -594,6 +711,22 @@ const styles = StyleSheet.create({
   },
   gridItem: { width: '48.5%' },
   metricCard: { padding: 14 },
+  metricTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  eyeBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 999,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   iconCircle: {
     width: 38,
     height: 38,
