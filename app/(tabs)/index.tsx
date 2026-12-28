@@ -85,6 +85,14 @@ export default function BerandaScreen() {
     Boolean(user?.akses?.wali_kelas || user?.akses?.piket || data?.peran.is_wali_kelas) ||
     userRoles.some((r) => ['super_admin', 'tata_usaha', 'operator', 'kepala_madrasah', 'wali_kelas'].includes(r));
 
+  const jabatanBadges = Array.from(
+    new Set(
+      [user?.gtk?.jenis_gtk, ...(user?.gtk?.jabatan_list ?? [])].filter(
+        (v): v is string => Boolean(v && v.trim() !== ''),
+      ),
+    ),
+  );
+
   const allQuickMenus: QuickMenuItem[] = [
     {
       label: bolehPresensiSiswa ? 'Presensi' : 'Jurnal',
@@ -100,6 +108,7 @@ export default function BerandaScreen() {
       visible: bolehPengumuman,
     },
     { label: 'Input Nilai', icon: 'create-outline', colors: ['#d97706', '#b45309'], route: '/nilai' },
+    { label: 'Pelanggaran', icon: 'warning-outline', colors: ['#dc2626', '#b91c1c'], route: '/pelanggaran' },
     { label: 'Perangkat', icon: 'document-text-outline', colors: ['#0284c7', '#0369a1'], route: '/perangkat' },
     {
       label: 'Leger Kelas',
@@ -140,9 +149,9 @@ export default function BerandaScreen() {
           <View style={styles.heroTextWrap}>
             <Text style={styles.salam}>Assalamu&apos;alaikum,</Text>
             <Text style={styles.teacherName}>{user?.gtk?.nama ?? user?.name}</Text>
-            {(user?.gtk?.jabatan_list?.length ?? 0) > 0 ? (
+            {jabatanBadges.length > 0 ? (
               <View style={styles.jabatanRow}>
-                {user?.gtk?.jabatan_list?.map((jab) => (
+                {jabatanBadges.map((jab) => (
                   <View key={jab} style={styles.jabatanPill}>
                     <Text style={styles.jabatanText}>{jab}</Text>
                   </View>

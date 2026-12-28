@@ -13,7 +13,15 @@ import {
 } from 'react-native';
 
 import { AnimatedCard } from '@/src/components/AnimatedCard';
-import { apiRequest, NilaiOpsiResponse, NilaiSheetResponse } from '@/src/lib/api';
+import {
+  apiRequest,
+  NilaiOpsiResponse,
+  NilaiSheetResponse,
+  SasPayload,
+  SumatifSlotPayload,
+} from '@/src/lib/api';
+
+type NilaiTab = 'sumatif' | 'sas' | 'rekap';
 
 export default function NilaiScreen() {
   const [opsi, setOpsi] = useState<NilaiOpsiResponse | null>(null);
@@ -24,6 +32,10 @@ export default function NilaiScreen() {
   const [sheet, setSheet] = useState<NilaiSheetResponse | null>(null);
   const [kkm, setKkm] = useState('75');
   const [rows, setRows] = useState<NilaiSheetResponse['siswa']>([]);
+  const [activeTab, setActiveTab] = useState<NilaiTab>('sumatif');
+  const [sumatifList, setSumatifList] = useState<SumatifSlotPayload[]>([]);
+  const [activeSumNomor, setActiveSumNomor] = useState<number>(1);
+  const [sasData, setSasData] = useState<SasPayload>({ materi: '', nilai: {} });
   const [materiCapaian, setMateriCapaian] = useState('');
   const [generatingCapaian, setGeneratingCapaian] = useState(false);
   const [editingSiswaId, setEditingSiswaId] = useState<number | null>(null);
@@ -63,6 +75,13 @@ export default function NilaiScreen() {
       setSheet(res);
       setKkm(String(res.kkm));
       setRows(res.siswa);
+      if (res.pakai_sumatif_sas) {
+        setSumatifList(res.sumatif ?? []);
+        setSasData(res.sas ?? { materi: '', nilai: {} });
+      } else {
+        setSumatifList([]);
+        setSasData({ materi: '', nilai: {} });
+      }
     } catch (err) {
       Alert.alert('Gagal', err instanceof Error ? err.message : 'Gagal memuat daftar nilai.');
     } finally {
@@ -71,7 +90,10 @@ export default function NilaiScreen() {
   }, [tahunId, semester, kelasId, mapelId]);
 
   useEffect(() => {
-    loadSheet();
+    const timer = setTimeout(() => {
+      void loadSheet();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadSheet]);
 
   const kelasOptions = useMemo(() => {
@@ -176,10 +198,50 @@ export default function NilaiScreen() {
     }
   }
 
+  const activeSumSlot = useMemo(
+    () => sumatifList.find((s) => s.nomor === activeSumNomor) ?? null,
+    [sumatifList, activeSumNomor],
+  );
+
+  function updateSumatifMeta(field: 'materi' | 'kktp', value: string) {
+    setSumatifList((prev) =>
+      prev.map((slot) => {
+        if (slot.nomor !== activeSumNomor) return slot;
+        if (field === 'materi') return { ...slot, materi: value };
+        const num = value.trim() === '' ? 75 : Math.min(100, Math.max(0, Number(value) || 0));
+        return { ...slot, kktp: num };
+      }),
+    );
+  }
+
+  function updateSumatifScore(siswaId: number, value: string) {
+    const num = value.trim() === '' ? null : Math.min(100, Math.max(0, Number(value) || 0));
+    setSumatifList((prev) =>
+      prev.map((slot) =>
+        slot.nomor === activeSumNomor
+          ? { ...slot, nilai: { ...slot.nilai, [String(siswaId)]: num } }
+          : slot,
+      ),
+    );
+  }
+
+  function updateSasScore(siswaId: number, value: string) {
+    const num = value.trim() === '' ? null : Math.min(100, Math.max(0, Number(value) || 0));
+    setSasData((prev) => ({
+      ...prev,
+      nilai: { ...prev.nilai, [String(siswaId)]: num },
+    }));
+  }
+
   async function handleSave() {
     if (!tahunId || !kelasId || !mapelId || rows.length === 0) return;
     setSaving(true);
     try {
+      const filledSumatif = sumatifList.filter(
+        (s) =>
+          s.materi.trim() !== '' ||
+          Object.values(s.nilai).some((v) => v !== null && v !== undefined),
+      );
       const res = await apiRequest<{ message: string }>('/guru/nilai', {
         method: 'POST',
         body: {
@@ -189,9 +251,16 @@ export default function NilaiScreen() {
           mata_pelajaran_id: mapelId,
           kkm: Number(kkm) || 75,
           baris: rows,
+          ...(sheet?.pakai_sumatif_sas
+            ? {
+                sumatif: filledSumatif,
+                sas: sasData,
+              }
+            : {}),
         },
       });
       Alert.alert('Berhasil', res.message);
+      await loadSheet();
     } catch (err) {
       Alert.alert('Gagal', err instanceof Error ? err.message : 'Gagal menyimpan nilai.');
     } finally {
@@ -292,64 +361,205 @@ export default function NilaiScreen() {
         </View>
       ) : (
         <>
-          <View style={styles.studentGrid}>
-            {rows.map((s, idx) => {
-              const hasCapaian = Boolean(s.capaian_kompetensi && s.capaian_kompetensi.trim() !== '');
-              return (
-                <AnimatedCard key={s.siswa_id} index={idx} style={styles.gridCard}>
-                  <Text style={styles.studentName} numberOfLines={1}>
-                    {s.nama}
-                  </Text>
-                  <Text style={styles.studentNis} numberOfLines={1}>
-                    {s.nis ? `NIS ${s.nis}` : '—'}
-                  </Text>
-
-                  <View style={styles.scoreGrid}>
-                    {sheet &&
-                      Object.entries(sheet.kolom_nilai).map(([col, label]) => {
-                        const currentVal = (s as Record<string, unknown>)[col];
-                        return (
-                          <View key={col} style={styles.scoreCol}>
-                            <Text style={styles.scoreLabel} numberOfLines={1}>
-                              {label}
-                            </Text>
-                            <TextInput
-                              style={styles.scoreInput}
-                              keyboardType="numeric"
-                              value={
-                                currentVal === null || currentVal === undefined
-                                  ? ''
-                                  : String(currentVal)
-                              }
-                              onChangeText={(v) => updateField(s.siswa_id, col, v)}
-                              placeholder="0–100"
-                              editable={!s.terkunci}
-                            />
-                          </View>
-                        );
-                      })}
-                  </View>
-
+          {sheet?.pakai_sumatif_sas && (
+            <View style={styles.segmentWrap}>
+              {(
+                [
+                  { key: 'sumatif', label: 'Sumatif' },
+                  { key: 'sas', label: 'SAS' },
+                  { key: 'rekap', label: 'Nilai Akhir' },
+                ] as const
+              ).map((tab) => {
+                const active = activeTab === tab.key;
+                return (
                   <Pressable
-                    style={[styles.capaianChip, hasCapaian && styles.capaianChipFilled]}
-                    onPress={() => openCapaianModal(s)}
+                    key={tab.key}
+                    style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                    onPress={() => setActiveTab(tab.key)}
                   >
-                    <Ionicons
-                      name={hasCapaian ? 'checkmark-circle' : 'create-outline'}
-                      size={14}
-                      color={hasCapaian ? '#065f46' : '#b45309'}
-                    />
-                    <Text
-                      style={[styles.capaianChipText, hasCapaian && styles.capaianChipTextFilled]}
-                      numberOfLines={1}
-                    >
-                      {hasCapaian ? 'Capaian terisi' : 'Isi capaian'}
+                    <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                      {tab.label}
                     </Text>
                   </Pressable>
-                </AnimatedCard>
-              );
-            })}
-          </View>
+                );
+              })}
+            </View>
+          )}
+
+          {sheet?.pakai_sumatif_sas && activeTab === 'sumatif' ? (
+            <>
+              <View style={styles.filterCard}>
+                <Text style={styles.label}>Pilih Sumatif (SUM 1–15)</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                  {sumatifList.map((slot) => {
+                    const active = slot.nomor === activeSumNomor;
+                    const count = Object.values(slot.nilai).filter((v) => v !== null && v !== undefined).length;
+                    return (
+                      <Pressable
+                        key={slot.nomor}
+                        style={[styles.pill, active && styles.pillActive]}
+                        onPress={() => setActiveSumNomor(slot.nomor)}
+                      >
+                        <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                          {count > 0 ? `SUM ${slot.nomor} (${count})` : `SUM ${slot.nomor}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+
+                <Text style={styles.label}>Materi SUM {activeSumNomor}</Text>
+                <TextInput
+                  style={[styles.input, { marginBottom: 8 }]}
+                  value={activeSumSlot?.materi ?? ''}
+                  onChangeText={(v) => updateSumatifMeta('materi', v)}
+                  placeholder="Contoh: Operasi bilangan bulat"
+                />
+
+                <Text style={styles.label}>KKTP SUM {activeSumNomor}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={activeSumSlot ? String(activeSumSlot.kktp) : kkm}
+                  onChangeText={(v) => updateSumatifMeta('kktp', v)}
+                  keyboardType="numeric"
+                />
+              </View>
+
+              <View style={styles.studentGrid}>
+                {rows.map((s, idx) => {
+                  const val = activeSumSlot?.nilai[String(s.siswa_id)];
+                  return (
+                    <AnimatedCard key={s.siswa_id} index={idx} style={styles.gridCard}>
+                      <Text style={styles.studentName} numberOfLines={1}>
+                        {s.nama}
+                      </Text>
+                      <Text style={styles.studentNis} numberOfLines={1}>
+                        {s.nis ? `NIS ${s.nis}` : '—'}
+                      </Text>
+                      <View style={styles.scoreCol}>
+                        <Text style={styles.scoreLabel}>SUM {activeSumNomor}</Text>
+                        <TextInput
+                          style={styles.scoreInput}
+                          keyboardType="numeric"
+                          value={val === null || val === undefined ? '' : String(val)}
+                          onChangeText={(v) => updateSumatifScore(s.siswa_id, v)}
+                          placeholder="0–100"
+                          editable={!s.terkunci}
+                        />
+                      </View>
+                    </AnimatedCard>
+                  );
+                })}
+              </View>
+            </>
+          ) : sheet?.pakai_sumatif_sas && activeTab === 'sas' ? (
+            <>
+              <View style={styles.filterCard}>
+                <Text style={styles.label}>Materi SAS 1</Text>
+                <TextInput
+                  style={styles.input}
+                  value={sasData.materi}
+                  onChangeText={(v) => setSasData((prev) => ({ ...prev, materi: v }))}
+                  placeholder="Contoh: Materi semester berjalan"
+                />
+              </View>
+
+              <View style={styles.studentGrid}>
+                {rows.map((s, idx) => {
+                  const val = sasData.nilai[String(s.siswa_id)];
+                  return (
+                    <AnimatedCard key={s.siswa_id} index={idx} style={styles.gridCard}>
+                      <Text style={styles.studentName} numberOfLines={1}>
+                        {s.nama}
+                      </Text>
+                      <Text style={styles.studentNis} numberOfLines={1}>
+                        {s.nis ? `NIS ${s.nis}` : '—'}
+                      </Text>
+                      <View style={styles.scoreCol}>
+                        <Text style={styles.scoreLabel}>Nilai SAS</Text>
+                        <TextInput
+                          style={styles.scoreInput}
+                          keyboardType="numeric"
+                          value={val === null || val === undefined ? '' : String(val)}
+                          onChangeText={(v) => updateSasScore(s.siswa_id, v)}
+                          placeholder="0–100"
+                          editable={!s.terkunci}
+                        />
+                      </View>
+                    </AnimatedCard>
+                  );
+                })}
+              </View>
+            </>
+          ) : (
+            <View style={styles.studentGrid}>
+              {rows.map((s, idx) => {
+                const hasCapaian = Boolean(s.capaian_kompetensi && s.capaian_kompetensi.trim() !== '');
+                return (
+                  <AnimatedCard key={s.siswa_id} index={idx} style={styles.gridCard}>
+                    <Text style={styles.studentName} numberOfLines={1}>
+                      {s.nama}
+                    </Text>
+                    <Text style={styles.studentNis} numberOfLines={1}>
+                      {s.nis ? `NIS ${s.nis}` : '—'}
+                    </Text>
+
+                    {sheet?.pakai_sumatif_sas ? (
+                      <View style={styles.rekapBox}>
+                        <Text style={styles.rekapMeta}>
+                          Sumatif: {s.rata_sumatif ?? '—'} · SAS: {s.nilai_sas ?? '—'}
+                        </Text>
+                        <Text style={styles.rekapNa}>NA: {s.nilai_akhir ?? '—'}</Text>
+                      </View>
+                    ) : (
+                      <View style={styles.scoreGrid}>
+                        {sheet &&
+                          Object.entries(sheet.kolom_nilai).map(([col, label]) => {
+                            const currentVal = (s as Record<string, unknown>)[col];
+                            return (
+                              <View key={col} style={styles.scoreCol}>
+                                <Text style={styles.scoreLabel} numberOfLines={1}>
+                                  {label}
+                                </Text>
+                                <TextInput
+                                  style={styles.scoreInput}
+                                  keyboardType="numeric"
+                                  value={
+                                    currentVal === null || currentVal === undefined
+                                      ? ''
+                                      : String(currentVal)
+                                  }
+                                  onChangeText={(v) => updateField(s.siswa_id, col, v)}
+                                  placeholder="0–100"
+                                  editable={!s.terkunci}
+                                />
+                              </View>
+                            );
+                          })}
+                      </View>
+                    )}
+
+                    <Pressable
+                      style={[styles.capaianChip, hasCapaian && styles.capaianChipFilled]}
+                      onPress={() => openCapaianModal(s)}
+                    >
+                      <Ionicons
+                        name={hasCapaian ? 'checkmark-circle' : 'create-outline'}
+                        size={14}
+                        color={hasCapaian ? '#065f46' : '#b45309'}
+                      />
+                      <Text
+                        style={[styles.capaianChipText, hasCapaian && styles.capaianChipTextFilled]}
+                        numberOfLines={1}
+                      >
+                        {hasCapaian ? 'Capaian terisi' : 'Isi capaian'}
+                      </Text>
+                    </Pressable>
+                  </AnimatedCard>
+                );
+              })}
+            </View>
+          )}
 
           {sheet?.pakai_capaian && (
             <Pressable
@@ -592,4 +802,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   nextText: { fontWeight: '700', color: '#ffffff', fontSize: 13 },
+  segmentWrap: {
+    flexDirection: 'row',
+    backgroundColor: '#e2e8f0',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 12,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 9,
+    alignItems: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: '#065f46',
+  },
+  segmentBtnText: { fontSize: 13 },
+  segmentText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+  segmentTextActive: { color: '#ffffff' },
+  rekapBox: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 8,
+    padding: 8,
+    marginVertical: 6,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  rekapMeta: { fontSize: 11, color: '#64748b' },
+  rekapNa: { fontSize: 15, fontWeight: '800', color: '#065f46', marginTop: 2 },
 });

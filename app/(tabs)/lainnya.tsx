@@ -61,6 +61,13 @@ export default function LainnyaScreen() {
             route: '/nilai',
           },
           {
+            title: 'Pelanggaran Siswa',
+            subtitle: 'Lapor pelanggaran saat KBM & lihat riwayat kedisiplinan siswa',
+            icon: 'warning-outline',
+            colors: ['#dc2626', '#b91c1c'],
+            route: '/pelanggaran',
+          },
+          {
             title: 'Perangkat & Tugas Guru',
             subtitle: 'Progres ATP, Prota, Prosem, Perangkat Ajar, & checklist tugas',
             icon: 'document-text-outline',

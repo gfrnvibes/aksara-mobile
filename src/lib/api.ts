@@ -516,23 +516,69 @@ export interface NilaiOpsiResponse {
   kelas_perwalian: { id: number; nama: string }[];
 }
 
+export interface SumatifSlotPayload {
+  nomor: number;
+  materi: string;
+  kktp: number;
+  nilai: Record<string, number | null>;
+}
+
+export interface SasPayload {
+  materi: string;
+  nilai: Record<string, number | null>;
+}
+
 export interface NilaiSheetResponse {
   kkm: number;
   kolom_nilai: Record<string, string>;
   pakai_predikat: boolean;
   pakai_capaian?: boolean;
+  pakai_sumatif_sas?: boolean;
   predikat_sikap: string[];
+  sumatif?: SumatifSlotPayload[];
+  sas?: SasPayload;
   siswa: {
     siswa_id: number;
     nis: string | null;
     nama: string;
     terkunci: boolean;
+    rata_sumatif?: number | null;
+    nilai_sas?: number | null;
     nilai_pengetahuan: number | null;
     nilai_keterampilan: number | null;
     nilai_akhir: number | null;
     sikap: string | null;
     capaian_kompetensi: string | null;
   }[];
+}
+
+export interface GuruPelanggaranItem {
+  id: number;
+  siswa_id: number;
+  siswa_nama: string;
+  siswa_nis: string | null;
+  kelas: string;
+  tanggal: string;
+  kategori: 'ringan' | 'sedang' | 'berat';
+  pelanggaran: string;
+  poin: number;
+  status: 'proses' | 'selesai';
+  tindak_lanjut: string | null;
+  pencatat: string;
+  milik_sendiri: boolean;
+}
+
+export interface GuruPelanggaranResponse {
+  tahun_ajaran: string | null;
+  kelas_opsi: { id: number; nama: string }[];
+  siswa_opsi: {
+    id: number;
+    nis: string | null;
+    nama: string;
+    kelas_id: number | null;
+    kelas: string;
+  }[];
+  riwayat: GuruPelanggaranItem[];
 }
 
 export interface LegerResponse {

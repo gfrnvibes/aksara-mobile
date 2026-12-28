@@ -129,6 +129,7 @@ function RootLayoutNav() {
         <Stack.Screen name="perangkat" options={{ title: 'Perangkat & Tugas' }} />
         <Stack.Screen name="organisasi" options={{ title: 'Organisasi & Ekskul' }} />
         <Stack.Screen name="piket" options={{ title: 'Kehadiran GTK & Piket' }} />
+        <Stack.Screen name="pelanggaran" options={{ title: 'Pelanggaran Siswa' }} />
         <Stack.Screen name="presensi-lokasi" options={{ title: 'Presensi Lokasi & Foto' }} />
         <Stack.Screen name="permintaan-jadwal" options={{ title: 'Permintaan Jadwal' }} />
         <Stack.Screen name="keuangan-guru" options={{ title: 'Keuangan Guru' }} />

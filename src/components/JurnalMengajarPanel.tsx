@@ -64,13 +64,10 @@ export function JurnalMengajarPanel({ onSavedPresensi }: { onSavedPresensi?: () 
 
   const [editing, setEditing] = useState<PertemuanItem | null>(null);
   const [geminiAktif, setGeminiAktif] = useState(false);
-  const [catatanAsli, setCatatanAsli] = useState('');
   const [dibantuAi, setDibantuAi] = useState(false);
   const [rapikanLoading, setRapikanLoading] = useState(false);
   const [status, setStatus] = useState('terlaksana');
   const [materi, setMateri] = useState('');
-  const [kegiatan, setKegiatan] = useState('');
-  const [refleksi, setRefleksi] = useState('');
   const [alasan, setAlasan] = useState('');
 
   // Integrated class attendance inside journal modal
@@ -152,11 +149,9 @@ export function JurnalMengajarPanel({ onSavedPresensi }: { onSavedPresensi?: () 
     setStatus(
       item.status === 'belum_dicatat' || item.status === 'hadir' ? 'terlaksana' : item.status,
     );
-    setCatatanAsli('');
     setDibantuAi(false);
-    setMateri(item.materi ?? '');
-    setKegiatan(item.kegiatan ?? '');
-    setRefleksi(item.refleksi ?? '');
+    const gabungan = [item.materi, item.kegiatan].filter((v) => v && v.trim() !== '').join('\n');
+    setMateri(gabungan);
     setAlasan(item.alasan ?? '');
 
     setIsiPresensi(true);
@@ -180,8 +175,8 @@ export function JurnalMengajarPanel({ onSavedPresensi }: { onSavedPresensi?: () 
   }
 
   async function handleRapikanAi() {
-    if (!editing || !catatanAsli.trim()) {
-      Alert.alert('Perhatian', 'Isi catatan singkat Anda terlebih dahulu.');
+    if (!editing || !materi.trim()) {
+      Alert.alert('Perhatian', 'Isi materi & kegiatan pembelajaran terlebih dahulu.');
       return;
     }
     setRapikanLoading(true);
@@ -193,12 +188,11 @@ export function JurnalMengajarPanel({ onSavedPresensi }: { onSavedPresensi?: () 
         body: {
           tanggal,
           sumber_jadwal: editing.sumber_jadwal,
-          catatan_asli: catatanAsli.trim(),
+          catatan_asli: materi.trim(),
         },
       });
-      if (res.draf.materi) setMateri(res.draf.materi);
-      if (res.draf.kegiatan) setKegiatan(res.draf.kegiatan);
-      if (res.draf.refleksi) setRefleksi(res.draf.refleksi);
+      const hasil = [res.draf.materi, res.draf.kegiatan].filter((v) => v && v.trim() !== '').join('\n');
+      if (hasil) setMateri(hasil);
       setDibantuAi(true);
       Alert.alert('Draf AI Siap', 'Periksa dan sesuaikan isi jurnal sebelum menyimpan.');
     } catch (err) {
@@ -218,10 +212,10 @@ export function JurnalMengajarPanel({ onSavedPresensi }: { onSavedPresensi?: () 
           tanggal,
           sumber_jadwal: editing.sumber_jadwal,
           status,
-          catatan_asli: catatanAsli.trim() || null,
+          catatan_asli: null,
           materi: materi.trim() || null,
-          kegiatan: kegiatan.trim() || null,
-          refleksi: refleksi.trim() || null,
+          kegiatan: null,
+          refleksi: null,
           alasan: alasan.trim() || null,
           dibantu_ai: dibantuAi,
           presensi_baris:
@@ -387,6 +381,21 @@ export function JurnalMengajarPanel({ onSavedPresensi }: { onSavedPresensi?: () 
             ) : null}
           </View>
 
+          <Pressable
+            style={styles.pelanggaranShortcutBtn}
+            onPress={() => {
+              if (!editing) return;
+              const kelasId = editing.kelas_id;
+              setEditing(null);
+              router.push(`/pelanggaran?kelas_id=${kelasId}` as never);
+            }}
+          >
+            <Ionicons name="warning-outline" size={16} color="#b91c1c" />
+            <Text style={styles.pelanggaranShortcutText}>
+              Lapor Pelanggaran Siswa (Opsional)
+            </Text>
+          </Pressable>
+
           <Text style={styles.label}>Status</Text>
           <View style={styles.statusRow}>
             {Object.entries(statusOpsi).map(([key, label]) => {
@@ -405,13 +414,13 @@ export function JurnalMengajarPanel({ onSavedPresensi }: { onSavedPresensi?: () 
             })}
           </View>
 
-          <Text style={styles.label}>Catatan Singkat Anda</Text>
+          <Text style={styles.label}>Materi & Kegiatan Pembelajaran</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
-            value={catatanAsli}
-            onChangeText={setCatatanAsli}
+            value={materi}
+            onChangeText={setMateri}
             multiline
-            placeholder="Tuliskan yang benar-benar dilaksanakan di kelas"
+            placeholder="Tuliskan materi pokok dan kegiatan pembelajaran di kelas"
           />
           {geminiAktif && (
             <Pressable style={styles.aiBtn} onPress={handleRapikanAi} disabled={rapikanLoading}>
@@ -421,33 +430,6 @@ export function JurnalMengajarPanel({ onSavedPresensi }: { onSavedPresensi?: () 
               </Text>
             </Pressable>
           )}
-
-          <Text style={styles.label}>Materi</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={materi}
-            onChangeText={setMateri}
-            multiline
-            placeholder="Tuliskan materi pokok yang diajarkan"
-          />
-
-          <Text style={styles.label}>Kegiatan Pembelajaran</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={kegiatan}
-            onChangeText={setKegiatan}
-            multiline
-            placeholder="Ringkasan kegiatan di kelas"
-          />
-
-          <Text style={styles.label}>Refleksi</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            value={refleksi}
-            onChangeText={setRefleksi}
-            multiline
-            placeholder="Catatan refleksi (opsional)"
-          />
 
           <Text style={styles.label}>Alasan koreksi / tanggal lampau</Text>
           <TextInput
@@ -638,6 +620,19 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   aiBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 13 },
+  pelanggaranShortcutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    backgroundColor: '#fef2f2',
+    borderRadius: 10,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  pelanggaranShortcutText: { color: '#b91c1c', fontWeight: '700', fontSize: 12 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
   cancelBtn: {
     flex: 1,
