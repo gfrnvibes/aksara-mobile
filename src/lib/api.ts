@@ -90,9 +90,21 @@ export interface SiswaPresensiResponse {
   ibadah?: SiswaPresensiIbadahItem[];
 }
 
+export interface SiswaSumatifItem {
+  nomor: number;
+  label: string;
+  materi: string | null;
+  kktp: number | null;
+  nilai: number | null;
+}
+
 export interface SiswaNilaiResponse {
   semester_aktif: number;
   semester_opsi: Record<string, string>;
+  pakai_sumatif_sas?: boolean;
+  label_sas?: 'SAS' | 'SAT';
+  bobot_sumatif?: number;
+  bobot_sas?: number;
   peringkat: number | null;
   jumlah_siswa_kelas: number;
   jumlah: number;
@@ -102,10 +114,15 @@ export interface SiswaNilaiResponse {
   keputusan: string | null;
   mapel: {
     id: number;
+    mata_pelajaran_id?: number;
     mapel: string;
-    kkm: number;
+    kkm: number | null;
     nilai_pengetahuan: number | null;
     nilai_keterampilan: number | null;
+    rata_sumatif?: number | null;
+    nilai_sas?: number | null;
+    sas_materi?: string | null;
+    sumatif?: SiswaSumatifItem[];
     nilai_akhir: number | null;
     sikap: string | null;
     capaian_kompetensi: string | null;

@@ -22,6 +22,7 @@ export default function SiswaAkademikScreen() {
   const [ekskulData, setEkskulData] = useState<SiswaEkskulResponse | null>(null);
   const [catatanOrtu, setCatatanOrtu] = useState('');
   const [savingCatatan, setSavingCatatan] = useState(false);
+  const [expandedMapelId, setExpandedMapelId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -47,7 +48,10 @@ export default function SiswaAkademikScreen() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   function handleChangeSemester(sem: string) {
@@ -189,6 +193,16 @@ export default function SiswaAkademikScreen() {
                   <Text style={styles.keputusanText}>Keputusan: {nilaiData.keputusan}</Text>
                 </View>
               ) : null}
+
+              {nilaiData?.pakai_sumatif_sas ? (
+                <View style={styles.bobotRow}>
+                  <Ionicons name="calculator-outline" size={14} color="#065f46" />
+                  <Text style={styles.bobotText}>
+                    Bobot Nilai Akhir: Sumatif {nilaiData.bobot_sumatif ?? 50}% •{' '}
+                    {nilaiData.label_sas ?? 'SAS'} {nilaiData.bobot_sas ?? 50}%
+                  </Text>
+                </View>
+              ) : null}
             </AnimatedCard>
 
             <AnimatedCard index={1} style={[styles.card, { marginBottom: 12 }]}>
@@ -240,13 +254,27 @@ export default function SiswaAkademikScreen() {
                   item.kkm != null &&
                   item.nilai_akhir != null &&
                   item.nilai_akhir < item.kkm;
+                const labelSas = nilaiData?.label_sas ?? 'SAS';
+                const sumatifList = item.sumatif ?? [];
+                const showSumatifSas =
+                  Boolean(nilaiData?.pakai_sumatif_sas) ||
+                  sumatifList.length > 0 ||
+                  item.rata_sumatif != null ||
+                  item.nilai_sas != null;
+                const isExpanded = expandedMapelId === item.id;
+                const hasRincian = sumatifList.length > 0 || Boolean(item.sas_materi);
+                const formatAvg = (val: number | null | undefined) => {
+                  if (val == null) return '-';
+                  return Number.isInteger(val) ? String(val) : val.toFixed(1);
+                };
+
                 return (
                   <AnimatedCard key={item.id} index={idx + 1} style={[styles.card, { marginBottom: 10 }]}>
                     <View style={styles.mapelTop}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.mapelName}>{item.mapel}</Text>
                         <Text style={styles.kkmText}>
-                          KKM: {item.kkm ?? '-'} {item.sikap ? `• Sikap: ${item.sikap}` : ''}
+                          KKM/KKTP: {item.kkm ?? '-'} {item.sikap ? `• Sikap: ${item.sikap}` : ''}
                         </Text>
                       </View>
                       <View
@@ -255,6 +283,7 @@ export default function SiswaAkademikScreen() {
                           { backgroundColor: belowKkm ? '#fef2f2' : '#ecfdf5' },
                         ]}
                       >
+                        <Text style={styles.scoreBadgeCaption}>NA</Text>
                         <Text
                           style={[
                             styles.scoreBadgeText,
@@ -266,14 +295,136 @@ export default function SiswaAkademikScreen() {
                       </View>
                     </View>
 
-                    <View style={styles.detailRow}>
-                      <Text style={styles.detailItem}>
-                        Pengetahuan: {item.nilai_pengetahuan ?? '-'}
-                      </Text>
-                      <Text style={styles.detailItem}>
-                        Keterampilan: {item.nilai_keterampilan ?? '-'}
-                      </Text>
-                    </View>
+                    {showSumatifSas ? (
+                      <>
+                        <View style={styles.merdekaGrid}>
+                          <View style={styles.merdekaBox}>
+                            <Text style={styles.merdekaLabel}>Rata Sumatif</Text>
+                            <Text style={styles.merdekaValue}>
+                              {formatAvg(item.rata_sumatif)}
+                            </Text>
+                          </View>
+                          <View style={styles.merdekaBox}>
+                            <Text style={styles.merdekaLabel}>{labelSas}</Text>
+                            <Text style={styles.merdekaValue}>
+                              {item.nilai_sas != null ? item.nilai_sas : '-'}
+                            </Text>
+                          </View>
+                          <View
+                            style={[
+                              styles.merdekaBox,
+                              styles.merdekaBoxAkhir,
+                              belowKkm && styles.merdekaBoxDanger,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.merdekaLabel,
+                                { color: belowKkm ? '#b91c1c' : '#065f46' },
+                              ]}
+                            >
+                              Nilai Akhir
+                            </Text>
+                            <Text
+                              style={[
+                                styles.merdekaValue,
+                                { color: belowKkm ? '#b91c1c' : '#065f46' },
+                              ]}
+                            >
+                              {item.nilai_akhir != null ? Math.round(item.nilai_akhir) : '-'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        {sumatifList.length > 0 ? (
+                          <View style={styles.sumatifChipsWrap}>
+                            {sumatifList.map((s) => {
+                              const kktp = s.kktp ?? item.kkm;
+                              const kurang = kktp != null && s.nilai != null && s.nilai < kktp;
+                              return (
+                                <View
+                                  key={`${item.id}-s-${s.nomor}`}
+                                  style={[styles.sumatifChip, kurang && styles.sumatifChipDanger]}
+                                >
+                                  <Text style={styles.sumatifChipLabel}>{s.label}</Text>
+                                  <Text
+                                    style={[
+                                      styles.sumatifChipScore,
+                                      kurang && { color: '#b91c1c' },
+                                    ]}
+                                  >
+                                    {s.nilai != null ? s.nilai : '-'}
+                                  </Text>
+                                </View>
+                              );
+                            })}
+                          </View>
+                        ) : null}
+
+                        {hasRincian ? (
+                          <>
+                            <Pressable
+                              style={styles.detailToggle}
+                              onPress={() =>
+                                setExpandedMapelId(isExpanded ? null : item.id)
+                              }
+                            >
+                              <Text style={styles.detailToggleText}>
+                                {isExpanded ? 'Sembunyikan rincian materi' : 'Lihat rincian materi'}
+                              </Text>
+                              <Ionicons
+                                name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                                size={14}
+                                color="#065f46"
+                              />
+                            </Pressable>
+
+                            {isExpanded ? (
+                              <View style={styles.rincianList}>
+                                {sumatifList.map((s) => (
+                                  <View key={`${item.id}-detail-${s.nomor}`} style={styles.rincianRow}>
+                                    <View style={{ flex: 1 }}>
+                                      <Text style={styles.rincianTitle}>
+                                        Sumatif {s.nomor}
+                                        {s.kktp != null ? ` (KKTP ${s.kktp})` : ''}
+                                      </Text>
+                                      {s.materi ? (
+                                        <Text style={styles.rincianMateri}>{s.materi}</Text>
+                                      ) : null}
+                                    </View>
+                                    <Text style={styles.rincianNilai}>
+                                      {s.nilai != null ? s.nilai : '-'}
+                                    </Text>
+                                  </View>
+                                ))}
+                                {item.nilai_sas != null || item.sas_materi ? (
+                                  <View style={styles.rincianRow}>
+                                    <View style={{ flex: 1 }}>
+                                      <Text style={styles.rincianTitle}>{labelSas}</Text>
+                                      {item.sas_materi ? (
+                                        <Text style={styles.rincianMateri}>{item.sas_materi}</Text>
+                                      ) : null}
+                                    </View>
+                                    <Text style={styles.rincianNilai}>
+                                      {item.nilai_sas != null ? item.nilai_sas : '-'}
+                                    </Text>
+                                  </View>
+                                ) : null}
+                              </View>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </>
+                    ) : (
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailItem}>
+                          Pengetahuan: {item.nilai_pengetahuan ?? '-'}
+                        </Text>
+                        <Text style={styles.detailItem}>
+                          Keterampilan: {item.nilai_keterampilan ?? '-'}
+                        </Text>
+                      </View>
+                    )}
 
                     {item.capaian_kompetensi ? (
                       <Text style={styles.capaianText}>{item.capaian_kompetensi}</Text>
@@ -417,13 +568,98 @@ const styles = StyleSheet.create({
   mapelName: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
   kkmText: { fontSize: 12, color: '#64748b', marginTop: 2 },
   scoreBadge: {
-    minWidth: 46,
+    minWidth: 48,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 10,
     alignItems: 'center',
   },
+  scoreBadgeCaption: { fontSize: 9, fontWeight: '700', color: '#64748b', letterSpacing: 0.4 },
   scoreBadgeText: { fontSize: 16, fontWeight: '800' },
+  bobotRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  bobotText: { fontSize: 11, fontWeight: '600', color: '#065f46' },
+  merdekaGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  merdekaBox: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  merdekaBoxAkhir: {
+    backgroundColor: '#ecfdf5',
+    borderColor: '#a7f3d0',
+  },
+  merdekaBoxDanger: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  merdekaLabel: { fontSize: 10, fontWeight: '600', color: '#64748b' },
+  merdekaValue: { fontSize: 15, fontWeight: '800', color: '#0f172a', marginTop: 2 },
+  sumatifChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  sumatifChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+  },
+  sumatifChipDanger: {
+    backgroundColor: '#fef2f2',
+  },
+  sumatifChipLabel: { fontSize: 11, fontWeight: '700', color: '#475569' },
+  sumatifChipScore: { fontSize: 11, fontWeight: '800', color: '#0f172a' },
+  detailToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 8,
+    alignSelf: 'flex-start',
+  },
+  detailToggleText: { fontSize: 12, fontWeight: '600', color: '#065f46' },
+  rincianList: {
+    marginTop: 8,
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    padding: 10,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  rincianRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rincianTitle: { fontSize: 12, fontWeight: '700', color: '#0f172a' },
+  rincianMateri: { fontSize: 11, color: '#64748b', marginTop: 1 },
+  rincianNilai: { fontSize: 13, fontWeight: '800', color: '#065f46' },
   detailRow: {
     flexDirection: 'row',
     gap: 16,
