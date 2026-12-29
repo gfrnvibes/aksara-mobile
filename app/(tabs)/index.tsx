@@ -85,13 +85,19 @@ export default function BerandaScreen() {
     Boolean(user?.akses?.wali_kelas || user?.akses?.piket || data?.peran.is_wali_kelas) ||
     userRoles.some((r) => ['super_admin', 'tata_usaha', 'operator', 'kepala_madrasah', 'wali_kelas'].includes(r));
 
-  const jabatanBadges = Array.from(
+  const rawJabatanBadges = Array.from(
     new Set(
       [user?.gtk?.jenis_gtk, ...(user?.gtk?.jabatan_list ?? [])].filter(
         (v): v is string => Boolean(v && v.trim() !== ''),
       ),
     ),
   );
+  const hasSpecificGuru = rawJabatanBadges.some(
+    (b) => b.toLowerCase().startsWith('guru ') && b.toLowerCase() !== 'guru',
+  );
+  const jabatanBadges = hasSpecificGuru
+    ? rawJabatanBadges.filter((b) => b.toLowerCase() !== 'guru')
+    : rawJabatanBadges;
 
   const allQuickMenus: QuickMenuItem[] = [
     {
